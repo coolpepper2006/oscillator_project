@@ -3,7 +3,7 @@ const cssVar = (n, f) => getComputedStyle(document.body).getPropertyValue(n).tri
 
 /** Живая анимация: тележка движется по рассчитанным точкам x(t). */
 export function initAnimation() {
-  const canvas = $('cartCanvas'), playBtn = $('playBtn'), slider = $('timeSlider'), speedSel = $('speedSel'), readout = $('simReadout');
+  const canvas = $('cartCanvas'), playBtn = $('playBtn'), stopBtn = $('stopBtn'), restartBtn = $('restartBtn'), slider = $('timeSlider'), speedSel = $('speedSel'), readout = $('simReadout');
   let pts = [], frac = 0, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches, prev = performance.now(), maxX = 1, maxV = 1, dragging = false;
 
   function sample() {
@@ -49,12 +49,30 @@ export function initAnimation() {
     prev = now; if (!dragging) slider.value = Math.round(frac * 1000);
     draw(); requestAnimationFrame(frame);
   }
-  const syncBtn = () => { playBtn.textContent = playing ? '❚❚' : '▶'; playBtn.setAttribute('aria-label', playing ? 'Пауза' : 'Запустить'); };
-  playBtn.addEventListener('click', () => { playing = !playing; syncBtn(); });
-  slider.addEventListener('pointerdown', () => { dragging = true; });
+  const setPlaying = (value) => {
+    playing = value;
+    prev = performance.now();
+    playBtn.textContent = '▶';
+    playBtn.setAttribute('aria-label', 'Старт');
+    playBtn.setAttribute('aria-pressed', value ? 'true' : 'false');
+    stopBtn.setAttribute('aria-pressed', value ? 'false' : 'true');
+  };
+  const restart = () => {
+    setPlaying(false);
+    frac = 0;
+    slider.value = 0;
+    draw();
+  };
+  playBtn.addEventListener('click', () => setPlaying(true));
+  stopBtn.addEventListener('click', () => setPlaying(false));
+  restartBtn.addEventListener('click', restart);
+  slider.addEventListener('pointerdown', () => { dragging = true; setPlaying(false); });
   slider.addEventListener('pointerup', () => { dragging = false; });
-  slider.addEventListener('input', () => { frac = slider.value / 1000; draw(); });
-  syncBtn(); requestAnimationFrame(frame);
+  slider.addEventListener('pointercancel', () => { dragging = false; });
+  slider.addEventListener('input', () => { dragging = true; frac = slider.value / 1000; draw(); });
+  slider.addEventListener('change', () => { dragging = false; });
+  setPlaying(false);
+  requestAnimationFrame(frame);
   return {
     setPoints(p) { pts = p; frac = 0; maxX = Math.max(1e-9, ...p.map(q => Math.abs(q.x))); maxV = Math.max(1e-9, ...p.map(q => Math.abs(q.v))); },
     redraw: draw
