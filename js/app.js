@@ -1,9 +1,11 @@
 import { OscillatorModel, validateParams } from './core/OscillatorModel.js';
 import { drawAllCharts } from './ui/Charts.js';
-import { renderResults, toggleShowAll, exportCsv } from './ui/ResultsTable.js';
+import { renderResults, setStride, exportCsv } from './ui/ResultsTable.js';
+import { initAnimation } from './ui/Animation.js';
 
 const $ = id => document.getElementById(id);
 let currentPoints = [];
+const sim = initAnimation();
 const DEFAULTS = { v0: 1, alpha: 1, beta: 9, duration: 4.8, dt: 0.01, method: 'verlet' };
 const METHOD_NOTES = {
   verlet: 'Хорошо сохраняет энергию в консервативных системах.',
@@ -36,7 +38,8 @@ function calculate(event) {
   try {
     currentPoints = new OscillatorModel(params).simulate();
     drawAllCharts(currentPoints);
-    renderResults(currentPoints);
+    sim.setPoints(currentPoints);
+    renderResults(currentPoints, params);
     updateMetrics(currentPoints);
     $('formError').hidden = true;
   } catch (e) {
@@ -54,22 +57,14 @@ $('paramsForm').addEventListener('submit', calculate);
 $('method').addEventListener('change', () => { $('methodNote').textContent = METHOD_NOTES[$('method').value]; });
 $('resetButton').addEventListener('click', () => setParams(DEFAULTS));
 $('exportButton').addEventListener('click', exportCsv);
-$('showAllButton').addEventListener('click', toggleShowAll);
+$('tableStride').addEventListener('change', e => setStride(e.target.value));
 document.querySelectorAll('[data-preset]').forEach(button => button.addEventListener('click', () => {
   if (button.dataset.preset === 'book') setParams({ ...DEFAULTS, dt: 0.1, method: 'eulerCromer' });
   if (button.dataset.preset === 'linear') setParams({ ...DEFAULTS, beta: 0, dt: 0.01, method: 'verlet' });
 }));
-$('themeToggle').addEventListener('click', () => {
-  document.body.classList.toggle('dark');
-  const dark = document.body.classList.contains('dark');
-  $('themeIcon').textContent = dark ? '☀' : '☾';
-  $('themeToggle').setAttribute('aria-label', dark ? 'Включить светлую тему' : 'Включить тёмную тему');
-  try { localStorage.setItem('physlab-theme', dark ? 'dark' : 'light'); } catch {}
-  requestAnimationFrame(() => drawAllCharts(currentPoints));
+window.addEventListener('themechange', () => {
+  requestAnimationFrame(() => { drawAllCharts(currentPoints); sim.redraw(); });
 });
-try {
-  if (localStorage.getItem('physlab-theme') === 'dark') { document.body.classList.add('dark'); $('themeIcon').textContent = '☀'; }
-} catch {}
 let resizeTimer;
-window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => drawAllCharts(currentPoints), 100); });
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { drawAllCharts(currentPoints); sim.redraw(); }, 100); });
 calculate();

@@ -16,15 +16,15 @@ export class OscillatorModel {
 
   simulate() {
     const { v0, duration, dt, method } = this.params;
-    const steps = Math.ceil(duration / dt);
+    const steps = Math.ceil(duration / dt - 1e-9);
     if (!Number.isFinite(steps) || steps < 1 || steps > 500000) throw new Error('Слишком много шагов. Увеличьте шаг Δt или уменьшите время T.');
     const result = [];
     let x = 0, v = v0, t = 0;
     result.push(this.point(t, x, v));
 
     for (let i = 0; i < steps; i++) {
-      const h = Math.min(dt, duration - t);
-      if (h <= 0) break;
+      const h = i === steps - 1 ? duration - i * dt : dt;
+      if (h <= 1e-12) break;
       const a = this.acceleration(x);
       if (method === 'euler') {
         x += v * h;
@@ -46,7 +46,7 @@ export class OscillatorModel {
       } else {
         throw new Error('Неизвестный численный метод.');
       }
-      t = Math.min(duration, t + h);
+      t = i === steps - 1 ? duration : (i + 1) * dt;
       if (!Number.isFinite(x) || !Number.isFinite(v) || Math.abs(x) > 1e12 || Math.abs(v) > 1e12) {
         throw new Error('Численное решение стало неустойчивым. Попробуйте уменьшить шаг Δt.');
       }

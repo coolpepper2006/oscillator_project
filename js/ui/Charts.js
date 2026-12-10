@@ -1,4 +1,4 @@
-const COLORS = { blue: '#3979f6', violet: '#8b6df0', mint: '#29b99b', amber: '#edaa3c' };
+const COLORS = { blue: '#e0572f', violet: '#3d6fe0', mint: '#0f9d80', amber: '#d98a0b' };
 const css = (name, fallback) => getComputedStyle(document.body).getPropertyValue(name).trim() || fallback;
 
 export function drawChart(canvas, points, key, color, xKey = 't', xLabel = 't, с', yLabel = '') {
@@ -23,20 +23,20 @@ export function drawChart(canvas, points, key, color, xKey = 't', xLabel = 't, �
   }
   if (Math.abs(maxX - minX) < 1e-12) { minX -= 1; maxX += 1; }
   if (Math.abs(maxY - minY) < 1e-12) { minY -= 1; maxY += 1; }
-  const yPad = (maxY - minY) * .12; minY -= yPad; maxY += yPad;
+  const yPad = (maxY - minY) * .06;
+  const ty = niceTicks(minY - yPad, maxY + yPad, 5), tx = niceTicks(minX, maxX, 6);
+  minY = ty[0]; maxY = ty[ty.length - 1]; minX = tx[0]; maxX = tx[tx.length - 1];
   const sx = x => pad.left + (x - minX) / (maxX - minX) * plotW;
   const sy = y => pad.top + plotH - (y - minY) / (maxY - minY) * plotH;
   ctx.font = '10px DM Sans, Arial, sans-serif'; ctx.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const y = pad.top + plotH * i / 4;
+  for (const value of ty) {
+    const y = sy(value);
     ctx.strokeStyle = grid; ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(w - pad.right, y); ctx.stroke();
-    const value = maxY - (maxY - minY) * i / 4;
     ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(formatTick(value), pad.left - 7, y);
   }
-  for (let i = 0; i <= 4; i++) {
-    const x = pad.left + plotW * i / 4;
+  for (const value of tx) {
+    const x = sx(value);
     ctx.strokeStyle = grid; ctx.beginPath(); ctx.moveTo(x, pad.top); ctx.lineTo(x, pad.top + plotH); ctx.stroke();
-    const value = minX + (maxX - minX) * i / 4;
     ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(formatTick(value), x, pad.top + plotH + 7);
   }
   if (minY < 0 && maxY > 0) { ctx.strokeStyle = ink + '77'; ctx.setLineDash([3, 4]); ctx.beginPath(); ctx.moveTo(pad.left, sy(0)); ctx.lineTo(w - pad.right, sy(0)); ctx.stroke(); ctx.setLineDash([]); }
@@ -48,12 +48,19 @@ export function drawChart(canvas, points, key, color, xKey = 't', xLabel = 't, �
   if (yLabel) { ctx.save(); ctx.translate(10, pad.top + plotH / 2); ctx.rotate(-Math.PI / 2); ctx.fillText(yLabel, 0, 0); ctx.restore(); }
 }
 
-export function drawAllCharts(points) {
+export function drawAllCharts(raw) {
+  const e0 = raw[0]?.energy ?? 0, points = raw.map(p => ({ ...p, dE: p.energy - e0 }));
   drawChart(document.getElementById('positionChart'), points, 'x', COLORS.blue, 't', 'Время, t', 'x');
   drawChart(document.getElementById('velocityChart'), points, 'v', COLORS.violet, 't', 'Время, t', 'v');
   drawChart(document.getElementById('phaseChart'), points, 'v', COLORS.mint, 'x', 'Координата, x', 'v');
-  drawChart(document.getElementById('energyChart'), points, 'energy', COLORS.amber, 't', 'Время, t', 'E');
+  drawChart(document.getElementById('energyChart'), points, 'dE', COLORS.amber, 't', 'Время, t', 'ΔE');
 }
 
-function formatTick(n) { const abs = Math.abs(n); return abs >= 1000 || (abs > 0 && abs < .01) ? n.toExponential(1) : Number(n.toFixed(2)).toString(); }
+function niceTicks(lo, hi, count) {
+  const raw = (hi - lo) / (count - 1), mag = 10 ** Math.floor(Math.log10(raw)), f = raw / mag;
+  const step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * mag, out = [];
+  for (let v = Math.floor(lo / step + 1e-9) * step, i = 0; v <= hi + step * .999 && i < 20; v += step, i++) { out.push(Math.abs(v) < step * 1e-9 ? 0 : v); if (v >= hi - step * 1e-9) break; }
+  return out;
+}
+function formatTick(n) { const abs = Math.abs(n); return abs >= 1000 || (abs > 0 && abs < .001) ? n.toExponential(1).replace('e+', 'e') : Number(n.toPrecision(4)).toString(); }
 export { COLORS };
